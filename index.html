@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Météorologique - Maroc</title>
+    
+    <!-- Bibliothèques externes -->
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <!-- Icône LinkedIn -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+        body { background-color: #f5f7fb; color: #333; }
+        .navbar { background-color: #2E3440; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .navbar-brand { color: white; font-size: 1.5rem; font-weight: bold; }
+        .nav-links { display: flex; gap: 20px; }
+        .nav-link { color: white; text-decoration: none; padding: 8px 15px; border-radius: 4px; }
+        .nav-link:hover, .nav-link.active { background-color: rgba(255, 255, 255, 0.1); }
+        .page { display: none; }
+        .page.active { display: block; }
+        .hero-section { background-color: #f06292; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px; color: white; }
+        .button-group { display: flex; gap: 20px; }
+        .button { padding: 12px 25px; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer; text-decoration: none; }
+        .button-dark { background-color: #ffffff; color: #f06292; }
+        .button-light { background-color: transparent; border: 2px solid white; color: white; }
+        .intro-section { padding: 80px 20px; background-color: white; text-align: center; }
+        .card-container { display: flex; justify-content: center; flex-wrap: wrap; gap: 30px; padding: 80px 20px; }
+        .info-card { background-color: #ffffff; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1); border-radius: 12px; padding: 25px; width: 250px; text-align: center; }
+        .footer-banner { background-color: #004AAD; color: white; text-align: center; padding: 15px 0; }
+        .dashboard-container { display: flex; min-height: 100vh; }
+        .sidebar { width: 300px; padding: 20px; background-color: #2E3440; height: 100vh; position: sticky; top: 0; overflow-y: auto; }
+        .sidebar h2 { color: white; text-align: center; margin-bottom: 20px; }
+        .sidebar label { color: white; font-weight: bold; display: block; margin-bottom: 5px; }
+        .sidebar select, .sidebar button { width: 100%; padding: 10px; margin-bottom: 15px; border-radius: 5px; border: none; }
+        .sidebar button { background-color: #4CAF50; color: white; cursor: pointer; }
+        .main-content { flex: 1; padding: 20px; }
+        .graph-container { margin-bottom: 30px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); background-color: white; padding: 15px; }
+        .debug-output { color: yellow; font-size: 12px; margin-top: 20px; background-color: rgba(0,0,0,0.3); padding: 10px; border-radius: 5px; }
+        .region-stats { color: white; margin-top: 20px; padding: 15px; background-color: rgba(255,255,255,0.1); border-radius: 10px; }
+        
+        /* AJOUT: Styles pour rendre la sidebar scrollable */
+        .sidebar-content {
+            height: calc(100vh - 100px);
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+        
+        .sidebar-content::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .sidebar-content::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+        }
+        
+        .sidebar-content::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.3);
+            border-radius: 4px;
+        }
+        
+        .sidebar-content::-webkit-scrollbar-thumb:hover {
+            background: rgba(255,255,255,0.5);
+        }
+        
+        /* AJOUT: Style pour le bouton LinkedIn */
+        .linkedin-btn {
+            background-color: #0077b5;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            font-size: 18px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 10px;
+            text-decoration: none;
+            transition: background-color 0.3s;
+        }
+        
+        .linkedin-btn:hover {
+            background-color: #005582;
+        }
+        
+        .social-links {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .dashboard-container {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+            }
+            .main-content {
+                margin-left: 0;
+                width: 100%;
+            }
+        }
+
+        .loading { 
+            text-align: center; 
+            padding: 20px; 
+            color: #666; 
+        }
+        .error { 
+            text-align: center; 
+            padding: 20px; 
+            color: #ff4444; 
+            background-color: #ffeaea;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">🌍 Dashboard Météorologique - Maroc</div>
+        <div class="nav-links">
+            <a href="#" class="nav-link active" data-page="home">Accueil</a>
+            <a href="#" class="nav-link" data-page="visualisation">Visualisation</a>
+        </div>
+    </nav>
+    
+    <div id="home" class="page active">
+        <div class="hero-section">
+            <h1>🌧️🌩️🌨️</h1>
+            <h1>Exploring Morocco's Geography Through Advanced Data Formats</h1>
+            <div class="button-group">
+                <a href="#team-section" class="button button-light">Meet the Team</a>
+                <a href="#" class="button button-dark" data-page="visualisation">Explore</a>
+            </div>
+        </div>
+        
+        <div class="intro-section">
+            <h2>Plateforme de visualisation des données météorologiques du Maroc</h2>
+            <p>Cette plateforme vous permet d'explorer la température à 2m, la température de la surface de la mer et d'accéder à un tableau de bord interactif complet avec des données réelles ECMWF.</p>
+        </div>
+        
+        <div id="team-section" class="card-container">
+            <div class="info-card">
+                <h3>Khawla</h3>
+                <p>Etudiante en 3CI.</p>
+                <div class="social-links">
+                    <a href="https://www.linkedin.com/in/khawla-drafat-91aa77259/" class="linkedin-btn" target="_blank">
+                        <i class="fab fa-linkedin-in"></i>
+                    </a>
+                </div>
+            </div>
+            <div class="info-card">
+                <h3>Ibtissam</h3>
+                <p>Etudiante en 3CI.</p>
+                <div class="social-links">
+                    <a href="#" class="linkedin-btn">
+                        <i class="fab fa-linkedin-in"></i>
+                    </a>
+                </div>
+            </div>
+            <div class="info-card">
+                <h3>Khaoula</h3>
+                <p>Etudiante en 3CI.</p>
+                <div class="social-links">
+                    <a href="#" class="linkedin-btn">
+                        <i class="fab fa-linkedin-in"></i>
+                    </a>
+                </div>
+            </div>
+            <div class="info-card">
+                <h3>Douae</h3>
+                <p>Etudiante en 3CI.</p>
+                <div class="social-links">
+                    <a href="#" class="linkedin-btn">
+                        <i class="fab fa-linkedin-in"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div style="text-align: center; padding: 40px;">
+            <a href="#" class="button button-dark" data-page="visualisation">Voir le Dashboard</a>
+        </div>
+        
+        <footer class="footer-banner">
+            Département de sciences geomatiques et ingénierie topographique
+        </footer>
+    </div>
+    
+    <div id="visualisation" class="page">
+        <div class="dashboard-container">
+            <div class="sidebar">
+                <h2>🌍 Contrôles</h2>
+                
+                <div class="sidebar-content">
+                    <label for="variable-selector">📊 Variable:</label>
+                    <select id="variable-selector">
+                        <option value="d2m">🌡️ Température à 2m (d2m)</option>
+                        <option value="sst">🌊 Température surface mer (sst)</option>
+                    </select>
+                    
+                    <label for="date-selector">📅 Date et Heure:</label>
+                    <select id="date-selector">
+                        <option value="">Chargement des dates...</option>
+                    </select>
+                    
+                    <label for="region-selector">📍 Région:</label>
+                    <select id="region-selector"></select>
+                    
+                    <label for="map-style-selector">🗺️ Fond de carte:</label>
+                    <select id="map-style-selector">
+                        <option value="open-street-map">🟦 Open Street Map</option>
+                        <option value="white-bg">⬜ Fond Blanc</option>
+                        <option value="carto-positron">🗺️ Carto Positron</option>
+                        <option value="carto-darkmatter">🌙 Carto Dark Matter</option>
+                        <option value="stamen-terrain">🏔️ Stamen Terrain</option>
+                    </select>
+                    
+                    <button id="refresh-button">🔄 Actualiser</button>
+                    
+                    <div id="debug-output" class="debug-output"></div>
+                    
+                    <div id="region-stats" class="region-stats">
+                        <h4>📊 Statistiques</h4>
+                        <div>Chargement...</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="main-content">
+                <h1>🌍 Tableau de Bord Météorologique - Maroc</h1>
+                <p>Visualisation des données météorologiques ECMWF par région (Données réelles - Janvier 2015)</p>
+                
+                <div class="graph-container">
+                    <div id="main-map" style="height: 70vh;">
+                        <div class="loading">Chargement de la carte...</div>
+                    </div>
+                </div>
+                
+                <div class="graph-container">
+                    <div id="comparison-graph" style="height: 400px;">
+                        <div class="loading">Chargement de la comparaison...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const regions_maroc = {
+            "Tanger-Tétouan-Al Hoceïma": {"lat": 35.7595, "lon": -5.8340, "bounds": [35.5, -6.5, 36.0, -5.0]},
+            "L'Oriental": {"lat": 34.6819, "lon": -2.9276, "bounds": [33.5, -4.0, 35.5, -1.5]},
+            "Fès-Meknès": {"lat": 33.9794, "lon": -4.8734, "bounds": [33.0, -6.0, 34.5, -4.0]},
+            "Rabat-Salé-Kénitra": {"lat": 34.0209, "lon": -6.8416, "bounds": [33.5, -7.5, 34.5, -6.0]},
+            "Béni Mellal-Khénifra": {"lat": 32.3373, "lon": -6.3498, "bounds": [31.5, -7.0, 33.0, -5.5]},
+            "Casablanca-Settat": {"lat": 33.5731, "lon": -7.5898, "bounds": [32.5, -8.5, 34.0, -7.0]},
+            "Marrakech-Safi": {"lat": 31.6295, "lon": -8.0089, "bounds": [30.5, -9.5, 32.5, -7.0]},
+            "Drâa-Tafilalet": {"lat": 31.1497, "lon": -5.3216, "bounds": [30.0, -6.5, 32.0, -4.0]},
+            "Souss-Massa": {"lat": 30.2756, "lon": -9.3845, "bounds": [29.5, -10.0, 31.0, -8.5]},
+            "Guelmim-Oued Noun": {"lat": 28.9884, "lon": -10.0527, "bounds": [28.0, -11.0, 30.0, -9.0]},
+            "Laâyoune-Sakia El Hamra": {"lat": 27.1500, "lon": -13.2000, "bounds": [26.0, -14.5, 28.5, -12.0]},
+            "Dakhla-Oued Ed-Dahab": {"lat": 23.7140, "lon": -15.9250, "bounds": [22.0, -17.0, 25.0, -14.5]}
+        };
+
+        // Variables globales
+        let availableDates = [];
+        let currentData = null;
+
+        // Initialisation
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeNavigation();
+            initializeControls();
+            loadAvailableDates();
+        });
+
+        // Navigation
+        function initializeNavigation() {
+            const navLinks = document.querySelectorAll('.nav-link, .button[data-page]');
+            navLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const targetPage = this.getAttribute('data-page');
+                    if (targetPage) showPage(targetPage);
+                    if (this.getAttribute('href') === '#team-section') {
+                        document.getElementById('team-section').scrollIntoView({ behavior: 'smooth' });
+                    }
+                });
+            });
+        }
+
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('data-page') === pageId) link.classList.add('active');
+            });
+            if (pageId === 'visualisation') {
+                if (availableDates.length > 0) {
+                    updateDisplay();
+                }
+            }
+        }
+
+        // Contrôles
+        function initializeControls() {
+            // Régions
+            const regionSelector = document.getElementById('region-selector');
+            Object.keys(regions_maroc).forEach(region => {
+                const option = document.createElement('option');
+                option.value = region; option.textContent = region;
+                regionSelector.appendChild(option);
+            });
+            regionSelector.value = 'Rabat-Salé-Kénitra';
+
+            // Événements
+            ['variable-selector', 'date-selector', 'region-selector', 'map-style-selector'].forEach(controlId => {
+                document.getElementById(controlId).addEventListener('change', updateDisplay);
+            });
+            document.getElementById('refresh-button').addEventListener('click', updateDisplay);
+        }
+
+        // Charger les dates disponibles depuis l'API
+        async function loadAvailableDates() {
+            try {
+                const response = await fetch('/api/times');
+                const data = await response.json();
+                
+                if (data.times && data.times.length > 0) {
+                    availableDates = data.times;
+                    const dateSelector = document.getElementById('date-selector');
+                    dateSelector.innerHTML = '';
+                    
+                    availableDates.forEach((dateStr, index) => {
+                        const date = new Date(dateStr);
+                        const option = document.createElement('option');
+                        option.value = index;
+                        option.textContent = formatDate(date);
+                        dateSelector.appendChild(option);
+                    });
+                    
+                    dateSelector.value = availableDates.length - 1; // Dernière date par défaut
+                    
+                    // Mettre à jour l'affichage si on est sur la page visualisation
+                    if (document.getElementById('visualisation').classList.contains('active')) {
+                        updateDisplay();
+                    }
+                }
+            } catch (error) {
+                console.error('Erreur chargement dates:', error);
+                document.getElementById('date-selector').innerHTML = '<option value="">Erreur chargement</option>';
+            }
+        }
+
+        // Formater la date
+        function formatDate(date) {
+            return date.toLocaleDateString('fr-FR', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // Charger les données depuis l'API
+        async function loadRealData(timeIndex) {
+            try {
+                if (timeIndex === undefined || timeIndex === '') return null;
+                
+                const variable = document.getElementById('variable-selector').value;
+                const dateStr = availableDates[timeIndex];
+                const date = new Date(dateStr);
+                
+                const year = date.getFullYear();
+                const month = date.getMonth() + 1;
+                const day = date.getDate();
+                const hour = date.getHours();
+                
+                const response = await fetch(`/api/data/${variable}/${year}/${month}/${day}/${hour}`);
+                const realData = await response.json();
+                
+                if (realData.error) {
+                    console.error('Erreur API:', realData.error);
+                    return null;
+                }
+                
+                console.log('✅ Données réelles chargées:', realData.timestamp);
+                return realData;
+            } catch (error) {
+                console.error('Erreur chargement données:', error);
+                return null;
+            }
+        }
+
+        // Charger les statistiques par région
+        async function loadRegionsStats() {
+            try {
+                const response = await fetch('/api/regions');
+                return await response.json();
+            } catch (error) {
+                console.error('Erreur statistiques régions:', error);
+                return null;
+            }
+        }
+
+        // Mise à jour affichage
+        async function updateDisplay() {
+            updateDebugOutput();
+            await updateMainMap();
+            await updateComparisonGraph();
+            await updateRegionStats();
+        }
+
+        function updateDebugOutput() {
+            const variable = document.getElementById('variable-selector').value;
+            const dateIndex = document.getElementById('date-selector').value;
+            const region = document.getElementById('region-selector').value;
+            
+            if (dateIndex !== '' && availableDates[dateIndex]) {
+                const date = new Date(availableDates[dateIndex]);
+                const dateStr = formatDate(date);
+                document.getElementById('debug-output').textContent = 
+                    `Debug: ${variable} | ${dateStr} | ${region}`;
+            } else {
+                document.getElementById('debug-output').textContent = 'Chargement...';
+            }
+        }
+
+        async function updateMainMap() {
+            const variable = document.getElementById('variable-selector').value;
+            const dateIndex = document.getElementById('date-selector').value;
+            const mapStyle = document.getElementById('map-style-selector').value;
+            const selectedRegion = document.getElementById('region-selector').value;
+            
+            if (dateIndex === '') {
+                document.getElementById('main-map').innerHTML = '<div class="loading">Sélectionnez une date</div>';
+                return;
+            }
+            
+            document.getElementById('main-map').innerHTML = '<div class="loading">Chargement des données...</div>';
+            
+            // Charger les données réelles
+            currentData = await loadRealData(dateIndex);
+            
+            if (!currentData || !currentData.values) {
+                document.getElementById('main-map').innerHTML = '<div class="error">Erreur chargement données</div>';
+                return;
+            }
+            
+            // Préparer les données pour la heatmap
+            const heatmapData = [];
+            const lats = currentData.lats;
+            const lons = currentData.lons;
+            const values = currentData.values;
+            
+            for (let i = 0; i < lats.length; i++) {
+                for (let j = 0; j < lons.length; j++) {
+                    if (values[i] && values[i][j] !== undefined && !isNaN(values[i][j])) {
+                        heatmapData.push({
+                            lat: lats[i],
+                            lon: lons[j],
+                            temperature: values[i][j]
+                        });
+                    }
+                }
+            }
+            
+            if (heatmapData.length === 0) {
+                document.getElementById('main-map').innerHTML = '<div class="error">Aucune donnée valide</div>';
+                return;
+            }
+            
+            const heatmapTrace = {
+                type: 'densitymapbox',
+                lat: heatmapData.map(d => d.lat),
+                lon: heatmapData.map(d => d.lon),
+                z: heatmapData.map(d => d.temperature),
+                radius: 15,
+                colorscale: 'Viridis',
+                opacity: 0.8,
+                colorbar: { 
+                    title: variable === 'd2m' ? 'Température (°C)' : 'SST (°C)',
+                    titleside: 'right'
+                }
+            };
+            
+            const regionBounds = regions_maroc[selectedRegion].bounds;
+            const regionTrace = {
+                type: 'scattermapbox',
+                lat: [regionBounds[0], regionBounds[0], regionBounds[2], regionBounds[2], regionBounds[0]],
+                lon: [regionBounds[1], regionBounds[3], regionBounds[3], regionBounds[1], regionBounds[1]],
+                mode: 'lines',
+                line: { width: 3, color: 'red' },
+                fill: 'none',
+                showlegend: false,
+                name: selectedRegion
+            };
+            
+            const data = [heatmapTrace, regionTrace];
+            
+            const mapboxStyle = getMapboxStyle(mapStyle);
+            const dateStr = formatDate(new Date(currentData.timestamp));
+            
+            const layout = {
+                mapbox: {
+                    style: mapboxStyle,
+                    center: { lat: 31.0, lon: -8.0 },
+                    zoom: 5
+                },
+                title: `🌍 ${variable === 'd2m' ? 'Température à 2m' : 'Température Surface Mer'} - ${dateStr}`,
+                margin: { l: 0, r: 0, t: 80, b: 0 },
+                height: 600
+            };
+            
+            Plotly.newPlot('main-map', data, layout, { displayModeBar: true });
+        }
+
+        function getMapboxStyle(style) {
+            const styles = {
+                'open-street-map': 'open-street-map',
+                'white-bg': 'white-bg',
+                'carto-positron': 'carto-positron',
+                'carto-darkmatter': 'carto-darkmatter',
+                'stamen-terrain': 'stamen-terrain'
+            };
+            return styles[style] || 'open-street-map';
+        }
+
+        async function updateComparisonGraph() {
+            const variable = document.getElementById('variable-selector').value;
+            const dateIndex = document.getElementById('date-selector').value;
+            
+            if (dateIndex === '') {
+                document.getElementById('comparison-graph').innerHTML = '<div class="loading">Sélectionnez une date</div>';
+                return;
+            }
+            
+            document.getElementById('comparison-graph').innerHTML = '<div class="loading">Chargement de la comparaison...</div>';
+            
+            const regionsStats = await loadRegionsStats();
+            
+            if (!regionsStats) {
+                document.getElementById('comparison-graph').innerHTML = '<div class="error">Erreur chargement statistiques</div>';
+                return;
+            }
+            
+            const regionsList = Object.keys(regions_maroc);
+            const temperatures = regionsList.map(region => {
+                if (regionsStats[region] && regionsStats[region][variable]) {
+                    return regionsStats[region][variable].mean_temp;
+                }
+                return null;
+            });
+            
+            // Filtrer les régions avec données valides
+            const validRegions = [];
+            const validTemps = [];
+            
+            regionsList.forEach((region, index) => {
+                if (temperatures[index] !== null) {
+                    validRegions.push(region);
+                    validTemps.push(temperatures[index]);
+                }
+            });
+            
+            if (validTemps.length === 0) {
+                document.getElementById('comparison-graph').innerHTML = '<div class="error">Aucune donnée disponible</div>';
+                return;
+            }
+            
+            const dateStr = formatDate(new Date(availableDates[dateIndex]));
+            
+            const trace = {
+                x: validRegions,
+                y: validTemps,
+                type: 'bar',
+                marker: { 
+                    color: validTemps.map(temp => 
+                        temp < 10 ? 'blue' : 
+                        temp < 20 ? 'lightblue' :
+                        temp < 25 ? 'green' : 
+                        temp < 30 ? 'orange' : 
+                        temp < 35 ? 'darkorange' : 'red'
+                    )
+                },
+                text: validTemps.map(temp => temp.toFixed(1) + '°C'),
+                textposition: 'auto',
+                hovertemplate: '<b>%{x}</b><br>Température moyenne: %{y:.1f}°C<extra></extra>'
+            };
+            
+            const layout = {
+                title: `📊 Comparaison des régions - ${variable === 'd2m' ? 'Température à 2m' : 'SST'} - ${dateStr}`,
+                xaxis: { 
+                    title: "Régions", 
+                    tickangle: -45,
+                    tickfont: { size: 10 }
+                },
+                yaxis: { 
+                    title: variable === 'd2m' ? "Température (°C)" : "SST (°C)",
+                    range: variable === 'd2m' ? [0, 35] : [15, 30]
+                },
+                height: 400,
+                margin: { b: 100 }
+            };
+            
+            Plotly.newPlot('comparison-graph', [trace], layout);
+        }
+
+        async function updateRegionStats() {
+            const selectedRegion = document.getElementById('region-selector').value;
+            const variable = document.getElementById('variable-selector').value;
+            
+            const regionsStats = await loadRegionsStats();
+            
+            if (!regionsStats || !regionsStats[selectedRegion]) {
+                document.getElementById('region-stats').innerHTML = `
+                    <h4>📊 ${selectedRegion}</h4>
+                    <p>📍 ${regions_maroc[selectedRegion].lat.toFixed(1)}°N, ${regions_maroc[selectedRegion].lon.toFixed(1)}°E</p>
+                    <hr>
+                    <div class="error">Données non disponibles</div>
+                `;
+                return;
+            }
+            
+            const stats = regionsStats[selectedRegion];
+            const variableStats = stats[variable];
+            
+            if (!variableStats) {
+                document.getElementById('region-stats').innerHTML = `
+                    <h4>📊 ${selectedRegion}</h4>
+                    <p>📍 ${regions_maroc[selectedRegion].lat.toFixed(1)}°N, ${regions_maroc[selectedRegion].lon.toFixed(1)}°E</p>
+                    <hr>
+                    <div class="error">Statistiques non disponibles</div>
+                `;
+                return;
+            }
+            
+            document.getElementById('region-stats').innerHTML = `
+                <h4>📊 ${selectedRegion}</h4>
+                <p>📍 ${regions_maroc[selectedRegion].lat.toFixed(1)}°N, ${regions_maroc[selectedRegion].lon.toFixed(1)}°E</p>
+                <hr>
+                <p style="color: #90EE90; font-weight: bold;">🎯 ${variable === 'd2m' ? 'TEMPÉRATURE 2m' : 'SST'}</p>
+                <p style="font-size: 24px; font-weight: bold;">${variableStats.mean_temp.toFixed(1)} °C</p>
+                <p style="color: #CCC; font-weight: bold;">📊 STATISTIQUES</p>
+                <p>Min: ${variableStats.min_temp.toFixed(1)} °C</p>
+                <p>Max: ${variableStats.max_temp.toFixed(1)} °C</p>
+                <p>Moyenne: ${variableStats.mean_temp.toFixed(1)} °C</p>
+                <p style="color: #AAA; font-size: 12px; margin-top: 10px;">${stats.source || 'Source: ECMWF'}</p>
+            `;
+        }
+    </script>
+</body>
+</html>
